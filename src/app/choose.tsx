@@ -3,7 +3,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { makeStyles, useColors } from '@/ui/theme';
 import { Stagger } from '@/ui/motion';
@@ -15,7 +15,7 @@ import { normalizeAppearance } from '@/lib/appearance';
 import { parseFile, validateConfig } from '@/lib/configFormat';
 import { resolveLook, templateConfig, templates, type Config } from '@/lib/model';
 import { useStore } from '@/lib/store';
-import { Button, Card, SectionTitle, confirmAction } from '@/ui/kit';
+import { Button, Card, SectionTitle, confirmAction, confirmUnsaved } from '@/ui/kit';
 
 /** Уменьшенное превью: первые два виджета в оформлении шаблона. */
 function Preview({ config }: { config: Config }) {
@@ -83,11 +83,30 @@ export default function ChooseScreen() {
     }
   };
 
-  const apply = (config: Config) => {
-    store.apply(config);
-    AccessibilityInfo.announceForAccessibility(`Интерфейс «${config.name}» применён.`);
-    router.navigate('/');
+  /** Перед заменой текущего интерфейса спрашиваем, что делать с несохранёнными правками. */
+  const guardUnsaved = (proceed: () => void, afterSave: () => void = proceed) => {
+    if (!store.dirty) return proceed();
+    confirmUnsaved(
+      store.name,
+      () => {
+        if (store.save()) afterSave();
+        else Alert.alert('Введите название интерфейса', 'Без названия интерфейс нельзя сохранить.');
+      },
+      proceed,
+    );
   };
+
+  const apply = (config: Config) =>
+    guardUnsaved(
+      () => {
+        store.apply(config);
+        AccessibilityInfo.announceForAccessibility(`Интерфейс «${config.name}» применён.`);
+        router.navigate('/');
+      },
+      // Открытый интерфейс только что сохранён вместе с правками: повторно применять
+      // его старую копию нельзя — она откатит эти правки.
+      config.id === store.activeId ? () => router.navigate('/') : undefined,
+    );
 
   const confirmDelete = (config: Config) =>
     confirmAction(
@@ -163,14 +182,16 @@ export default function ChooseScreen() {
                   icon="checkmark"
                   style={styles.actionButton}
                   accessibilityHint="Добавит интерфейс в сохранённые и откроет его"
-                  onPress={() => {
-                    store.importConfig(imported);
-                    AccessibilityInfo.announceForAccessibility(
-                      `Интерфейс «${imported.name}» импортирован.`,
-                    );
-                    setImported(null);
-                    router.navigate('/');
-                  }}
+                  onPress={() =>
+                    guardUnsaved(() => {
+                      store.importConfig(imported);
+                      AccessibilityInfo.announceForAccessibility(
+                        `Интерфейс «${imported.name}» импортирован.`,
+                      );
+                      setImported(null);
+                      router.navigate('/');
+                    })
+                  }
                 />
                 <Button
                   label="Отмена"
@@ -187,10 +208,12 @@ export default function ChooseScreen() {
           label="Новый интерфейс"
           icon="add"
           variant="secondary"
-          onPress={() => {
-            store.newInterface();
-            router.navigate('/');
-          }}
+          onPress={() =>
+            guardUnsaved(() => {
+              store.newInterface();
+              router.navigate('/');
+            })
+          }
         />
 
         <Pressable

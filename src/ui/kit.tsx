@@ -188,3 +188,21 @@ export function confirmAction(
     { text: actionLabel, style: 'destructive', onPress: onConfirm },
   ]);
 }
+
+/**
+ * Вопрос о несохранённых изменениях перед тем, как заменить текущий интерфейс:
+ * сохранить и продолжить, продолжить без сохранения или отменить переход.
+ */
+export function confirmUnsaved(name: string, onSave: () => void, onDiscard: () => void) {
+  const title = 'Есть несохранённые изменения';
+  const message = `Сохранить интерфейс «${name.trim() || 'Без названия'}» перед переходом?`;
+  if (Platform.OS === 'web') {
+    if (globalThis.confirm?.(`${title}\n\n${message}\n\nОК — сохранить, «Отмена» — остаться.`)) onSave();
+    return;
+  }
+  Alert.alert(title, message, [
+    { text: 'Отмена', style: 'cancel' },
+    { text: 'Не сохранять', style: 'destructive', onPress: onDiscard },
+    { text: 'Сохранить', onPress: onSave },
+  ]);
+}

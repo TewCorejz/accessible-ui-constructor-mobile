@@ -1,6 +1,14 @@
 import { Icon as Ionicons } from '@/ui/Icon';
-import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import {
+  AccessibilityInfo,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  TextInput as RNTextInput,
+} from 'react-native';
 
 import { makeStyles, useColors } from '@/ui/theme';
 import { Stagger, useLoadingSkeleton } from '@/ui/motion';
@@ -22,6 +30,9 @@ export default function HomeScreen() {
   const { widgets, theme, appearance, editing } = store;
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [nameError, setNameError] = useState(false);
+  const scrollRef = useRef<ComponentRef<typeof GestureScrollView>>(null);
+  const nameRef = useRef<ComponentRef<typeof RNTextInput>>(null);
   const [dragging, setDragging] = useState(false);
   const loading = useLoadingSkeleton();
   const look = resolveLook(theme, appearance, C.dark);
@@ -52,6 +63,7 @@ export default function HomeScreen() {
 
   return (
     <GestureScrollView
+      ref={scrollRef}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled"
       scrollEnabled={!dragging}>
@@ -61,17 +73,26 @@ export default function HomeScreen() {
             Название интерфейса
           </Text>
           <TextInput
+            ref={nameRef}
             underlineColorAndroid="transparent"
             value={store.name}
-            onChangeText={(text) => store.setName(text.replace(/\n/g, ' '))}
+            onChangeText={(text) => {
+              setNameError(false);
+              store.setName(text.replace(/\n/g, ' '));
+            }}
             multiline
             submitBehavior="blurAndSubmit"
             maxLength={80}
             placeholder="Например, Мой удобный банк"
             accessibilityLabelledBy="name-label"
             accessibilityLabel="Название интерфейса"
-            style={styles.input}
+            style={[styles.input, nameError && { borderColor: C.danger, borderWidth: 2 }]}
           />
+          {nameError ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.fieldError, { color: C.danger }]}>
+              Введите название интерфейса.
+            </Text>
+          ) : null}
           <View style={styles.status}>
             <Ionicons
               name={store.dirty ? 'ellipse' : 'checkmark-done'}
@@ -200,11 +221,18 @@ export default function HomeScreen() {
         <Button
           label="Сохранить"
           icon="checkmark"
-          onPress={() =>
-            store.save()
-              ? say('Интерфейс сохранён. Он доступен во вкладке «Выбрать».')
-              : say('Введите название интерфейса.')
-          }
+          onPress={() => {
+            if (store.save()) {
+              setNameError(false);
+              say('Интерфейс сохранён. Он доступен во вкладке «Выбрать».');
+              return;
+            }
+            // Поле названия вверху экрана: показываем ошибку рядом с ним и переводим фокус.
+            setNameError(true);
+            say('Введите название интерфейса.');
+            scrollRef.current?.scrollTo({ y: 0, animated: true });
+            nameRef.current?.focus();
+          }}
         />
 
         <Modal
@@ -315,6 +343,7 @@ const useStyles = makeStyles((C) =>
       fontSize: 18,
       color: C.text,
     },
+    fieldError: { fontSize: 15, fontWeight: '600', marginTop: 8 },
     status: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 10 },
     statusText: { fontSize: 14, color: C.muted },
     headingRow: {
