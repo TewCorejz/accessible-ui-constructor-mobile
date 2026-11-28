@@ -11,6 +11,7 @@ import {
 import { groupDigits, useCountUp } from '@/ui/motion';
 import { makeStyles } from '@/ui/theme';
 
+import { CustomQrList } from '@/components/QrCodes';
 import { tint } from '@/lib/appearance';
 import type { Look, WidgetType } from '@/lib/model';
 import { MAX_FONT_SCALE, Text } from '@/ui/Text';
@@ -173,6 +174,7 @@ export function WidgetView({ type, look }: { type: WidgetType; look: Look }) {
           {option('Пропуск', 'id-card-outline')}
           {option('Студенческий', 'school-outline')}
           {option('Оплата', 'card-outline')}
+          <CustomQrList look={look} />
         </View>
       );
     case 'subscriptions':

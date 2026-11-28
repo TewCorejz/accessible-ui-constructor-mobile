@@ -12,10 +12,18 @@ export type Widget = { id: string; type: WidgetType; wide: boolean; column?: 1 |
 
 export type ThemeName = 'default' | 'senior' | 'focus' | 'contrast' | 'student';
 
+/** Свой QR-код пользователя в виджете «Мои QR-коды». */
+export type CustomQr = { id: string; name: string; content: string };
+
+export const MAX_CUSTOM_QR = 20;
+export const MAX_QR_NAME = 40;
+export const MAX_QR_CONTENT = 500;
+
 export type Config = {
   id: string;
   name: string;
   widgets: Widget[];
+  qrCodes?: CustomQr[];
   theme: ThemeName;
   appearance?: Appearance;
 };
