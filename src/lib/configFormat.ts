@@ -6,6 +6,7 @@
 import YAML from 'yaml';
 
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, isHexColor, type Appearance } from './appearance';
+import { dedupeWidgets } from './model';
 import type { Config, ThemeName, Widget, WidgetType } from './model';
 
 export const FORMAT_VERSION = 1;
@@ -191,7 +192,7 @@ export function validateConfig(data: unknown): ValidationResult {
       name: (name as string).trim().slice(0, 80),
       theme: theme as ThemeName,
       appearance,
-      widgets,
+      widgets: dedupeWidgets(widgets),
     },
   };
 }

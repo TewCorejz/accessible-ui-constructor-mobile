@@ -72,6 +72,12 @@ export const catalog: {
   },
 ];
 
+/** Не больше одного виджета каждого типа: повторы оставляем только первый экземпляр. */
+export function dedupeWidgets<T extends { type: WidgetType }>(widgets: T[]): T[] {
+  const seen = new Set<WidgetType>();
+  return widgets.filter((w) => (seen.has(w.type) ? false : (seen.add(w.type), true)));
+}
+
 export const widgetTitle = (type: WidgetType) =>
   catalog.find((item) => item.type === type)?.title ?? 'Виджет';
 

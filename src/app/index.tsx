@@ -41,7 +41,10 @@ export default function HomeScreen() {
     AccessibilityInfo.announceForAccessibility(message);
   };
 
+  const onScreen = new Set(widgets.map((w) => w.type));
+
   const add = (type: WidgetType) => {
+    if (onScreen.has(type)) return;
     store.addWidget(type);
     setCatalogOpen(false);
     say(`Виджет «${widgetTitle(type)}» добавлен в конец экрана.`);
@@ -224,29 +227,47 @@ export default function HomeScreen() {
                   onPress={() => setCatalogOpen(false)}
                 />
               </View>
-              <Text style={styles.sheetHint}>Нажмите на виджет, чтобы добавить его на экран.</Text>
+              <Text style={styles.sheetHint}>
+                Нажмите на виджет, чтобы добавить его на экран. Каждый виджет можно добавить один раз.
+              </Text>
               <ScrollView contentContainerStyle={styles.catalog}>
-                {available.map((item) => (
-                  <Pressable
-                    key={item.type}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${item.title}. ${item.description}`}
-                    accessibilityHint="Добавит виджет на экран"
-                    onPress={() => add(item.type)}
-                    style={({ pressed }) => [
-                      styles.catalogItem,
-                      pressed && { backgroundColor: C.greenSoft },
-                    ]}>
-                    <View style={styles.catalogIcon}>
-                      <Ionicons name={item.icon} size={26} color={C.green} />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.catalogTitle}>{item.title}</Text>
-                      <Text style={styles.catalogDesc}>{item.description}</Text>
-                    </View>
-                    <Ionicons name="add-circle-outline" size={28} color={C.green} />
-                  </Pressable>
-                ))}
+                {available.map((item) => {
+                  const used = onScreen.has(item.type);
+                  return (
+                    <Pressable
+                      key={item.type}
+                      accessibilityRole="button"
+                      accessibilityLabel={
+                        used
+                          ? `${item.title}. Уже на экране`
+                          : `${item.title}. ${item.description}`
+                      }
+                      accessibilityHint={used ? undefined : 'Добавит виджет на экран'}
+                      accessibilityState={{ disabled: used }}
+                      disabled={used}
+                      onPress={() => add(item.type)}
+                      style={({ pressed }) => [
+                        styles.catalogItem,
+                        used && { opacity: 0.6 },
+                        pressed && { backgroundColor: C.greenSoft },
+                      ]}>
+                      <View style={styles.catalogIcon}>
+                        <Ionicons name={item.icon} size={26} color={used ? C.muted : C.green} />
+                      </View>
+                      <View style={{ flex: 1 }}>
+                        <Text style={styles.catalogTitle}>{item.title}</Text>
+                        <Text style={styles.catalogDesc}>
+                          {used ? 'Уже на экране' : item.description}
+                        </Text>
+                      </View>
+                      <Ionicons
+                        name={used ? 'checkmark-circle' : 'add-circle-outline'}
+                        size={28}
+                        color={used ? C.muted : C.green}
+                      />
+                    </Pressable>
+                  );
+                })}
               </ScrollView>
             </SafeAreaView>
           </View>

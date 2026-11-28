@@ -13,6 +13,7 @@ import {
 import { DEFAULT_APPEARANCE, normalizeAppearance, type Appearance } from './appearance';
 import {
   catalog,
+  dedupeWidgets,
   initialSaved,
   initialWidgets,
   type Config,
@@ -60,7 +61,7 @@ function cleanWidgets(value: unknown): Widget[] | null {
       ...(w.column === 1 || w.column === 2 ? { column: w.column } : {}),
     });
   }
-  return widgets;
+  return dedupeWidgets(widgets);
 }
 
 /** Разбирает конфигурацию из файла или хранилища. Тот же формат, что у веб-версии. */
@@ -164,10 +165,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setEditing,
       setName: (name) => update({ name, dirty: true }),
       addWidget: (type) =>
-        update((s) => ({
-          widgets: [...s.widgets, { id: `${type}-${Date.now()}`, type, wide: true }],
-          dirty: true,
-        })),
+        update((s) =>
+          // Один виджет каждого типа: повторное добавление ничего не меняет.
+          s.widgets.some((w) => w.type === type)
+            ? {}
+            : {
+                widgets: [...s.widgets, { id: `${type}-${Date.now()}`, type, wide: true }],
+                dirty: true,
+              },
+        ),
       removeWidget: (id) =>
         update((s) => ({
           widgets: s.widgets.filter((w) => w.id !== id),
