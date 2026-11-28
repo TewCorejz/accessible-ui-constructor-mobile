@@ -311,6 +311,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         update((s) => ({
           saved: s.saved.filter((c) => c.id !== id),
           activeId: s.activeId === id ? null : s.activeId,
+          // Открытый интерфейс больше нигде не сохранён: статус не должен говорить обратное.
+          ...(s.activeId === id ? { dirty: true } : {}),
         })),
       newInterface: () =>
         update({

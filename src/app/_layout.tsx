@@ -10,7 +10,9 @@ import { Tabs } from 'expo-router/js-tabs';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { StoreProvider, useStore } from '@/lib/store';
 import { Icon as Ionicons } from '@/ui/Icon';
@@ -29,6 +31,7 @@ function HideSplashWhenReady({ fontsReady }: { fontsReady: boolean }) {
 
 function AppTabs() {
   const C = useColors();
+  const insets = useSafeAreaInsets();
   return (
     <>
       <StatusBar style={C.dark ? 'light' : 'dark'} />
@@ -50,9 +53,21 @@ function AppTabs() {
           sceneStyle: { backgroundColor: C.bg },
           tabBarActiveTintColor: C.greenText,
           tabBarInactiveTintColor: C.muted,
-          tabBarLabelStyle: { fontSize: 13, fontFamily: 'Onest_600SemiBold' },
+          // Подпись растёт с системным шрифтом умеренно: без предела на максимальном размере
+          // «Оформление» обрезается, а жестовая полоса Android перекрывает подписи.
+          tabBarLabel: ({ color, children }) => (
+            <Text
+              numberOfLines={1}
+              maxFontSizeMultiplier={1.3}
+              style={{ color, fontSize: 13, fontWeight: '600', textAlign: 'center' }}>
+              {children}
+            </Text>
+          ),
           tabBarStyle: {
-            minHeight: 64,
+            // Android: высота задана явно — с крупным шрифтом подпись не должна вылезать
+            // за панель и упираться в жестовую полосу навигации. На iOS панель подбирает
+            // высоту сама.
+            ...(Platform.OS === 'android' ? { height: 72 + insets.bottom } : { minHeight: 64 }),
             paddingTop: 6,
             backgroundColor: C.card,
             borderTopColor: C.border,

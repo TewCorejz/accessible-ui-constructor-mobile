@@ -1,3 +1,4 @@
+import type { ComponentRef, Ref } from 'react';
 import {
   Text as RNText,
   TextInput as RNTextInput,
@@ -47,7 +48,7 @@ export function Text({ style, ...props }: TextProps) {
   return <RNText maxFontSizeMultiplier={MAX_FONT_SCALE} {...props} style={withFont(style)} />;
 }
 
-export function TextInput({ style, ...props }: TextInputProps) {
+export function TextInput({ style, ...props }: TextInputProps & { ref?: Ref<ComponentRef<typeof RNTextInput>> }) {
   // Цвета берём из темы приложения: системные подсказка и клавиатура следуют теме
   // телефона и теряются, если тема в приложении выбрана вручную.
   const C = useColors();
