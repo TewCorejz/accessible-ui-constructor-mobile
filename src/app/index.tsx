@@ -30,7 +30,9 @@ export default function HomeScreen() {
   const { widgets, theme, appearance, editing } = store;
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [notice, setNotice] = useState('');
-  const [nameError, setNameError] = useState(false);
+  const [nameErrorRaised, setNameError] = useState(false);
+  // Ошибка актуальна, только пока название пустое (иначе она «залипает» после смены интерфейса).
+  const nameError = nameErrorRaised && !store.name.trim();
   const scrollRef = useRef<ComponentRef<typeof GestureScrollView>>(null);
   const nameRef = useRef<ComponentRef<typeof RNTextInput>>(null);
   const [dragging, setDragging] = useState(false);
@@ -231,7 +233,8 @@ export default function HomeScreen() {
             setNameError(true);
             say('Введите название интерфейса.');
             scrollRef.current?.scrollTo({ y: 0, animated: true });
-            nameRef.current?.focus();
+            // Фокус сразу после прокрутки на Android не срабатывает — ждём её окончания.
+            setTimeout(() => nameRef.current?.focus(), 350);
           }}
         />
 
