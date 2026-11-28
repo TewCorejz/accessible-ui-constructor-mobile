@@ -285,15 +285,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         return true;
       },
       apply: (config) =>
-        update((s) => ({
-          name: config.name,
-          widgets: config.widgets,
-          theme: config.theme,
-          appearance: normalizeAppearance(config.appearance ?? DEFAULT_APPEARANCE),
-          qrCodes: config.qrCodes ?? [],
-          activeId: s.saved.some((c) => c.id === config.id) ? config.id : null,
-          dirty: false,
-        })),
+        update((s) => {
+          // Сохранённый интерфейс открывается «чистым»; шаблон нигде не сохранён,
+          // поэтому до «Сохранить» он считается несохранённым.
+          const isSaved = s.saved.some((c) => c.id === config.id);
+          return {
+            name: config.name,
+            widgets: config.widgets,
+            theme: config.theme,
+            appearance: normalizeAppearance(config.appearance ?? DEFAULT_APPEARANCE),
+            qrCodes: config.qrCodes ?? [],
+            activeId: isSaved ? config.id : null,
+            dirty: !isSaved,
+          };
+        }),
       importConfig: (config) => {
         const saved: Config = { ...config, id: `saved-${Date.now()}` };
         update((s) => ({
