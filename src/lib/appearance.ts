@@ -37,6 +37,19 @@ export const SECONDARY_PRESETS = [
   { name: 'Тёмный', value: '#1e2328' },
 ];
 
+/**
+ * Дополнительные цвета для тёмной темы приложения: заметно отличаются друг от друга
+ * оттенком и яркостью. Светлый текст на каждом фоне — не ниже 4,5:1.
+ */
+export const DARK_SECONDARY_PRESETS = [
+  { name: 'Графит', value: '#1b211e' },
+  { name: 'Лесной', value: '#17402a' },
+  { name: 'Синий', value: '#173a66' },
+  { name: 'Фиолетовый', value: '#3f2a6b' },
+  { name: 'Бордовый', value: '#5c1f33' },
+  { name: 'Коричневый', value: '#4d3418' },
+];
+
 const HEX = /^#[0-9a-f]{6}$/i;
 
 export function isHexColor(value: unknown): value is string {

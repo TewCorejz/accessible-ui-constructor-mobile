@@ -49,7 +49,7 @@ export function WidgetView({ type, look }: { type: WidgetType; look: Look }) {
       <Ionicons name={icon} size={Math.round(t * 1.5)} color={look.primary} />
       <Text
         accessibilityRole="header"
-        style={[text, styles.bold, { fontSize: Math.round(t * 1.15) }]}>
+        style={[text, styles.bold, styles.flex, { fontSize: Math.round(t * 1.15) }]}>
         {title}
       </Text>
     </View>

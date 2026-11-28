@@ -28,6 +28,7 @@
     },
     "plugins": [
       "expo-router",
+      "./plugins/withDisableForceDark",
       [
         "expo-splash-screen",
         {

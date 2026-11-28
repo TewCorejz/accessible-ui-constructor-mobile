@@ -14,6 +14,7 @@ import {
   MAX_FONT_SIZE,
   MIN_FONT_SIZE,
   PRIMARY_PRESETS,
+  DARK_SECONDARY_PRESETS,
   SECONDARY_PRESETS,
   contrastRatio,
   isHexColor,
@@ -38,6 +39,7 @@ function ColorPicker({
   onChange: (color: string) => void;
 }) {
   const styles = useStyles();
+  const C = useColors();
   const [custom, setCustom] = useState('');
   return (
     <Card style={styles.gap}>
@@ -55,8 +57,12 @@ function ColorPicker({
               accessibilityLabel={name}
               accessibilityState={{ checked: active }}
               onPress={() => onChange(color)}
-              style={[styles.swatch, { backgroundColor: color }, active && styles.swatchActive]}>
-              {active && <Ionicons name="checkmark" size={24} color={readableOn(color)} />}
+              style={styles.swatchItem}>
+              <View
+                style={[styles.swatch, { backgroundColor: color }, active && styles.swatchActive]}>
+                {active && <Ionicons name="checkmark" size={24} color={readableOn(color)} />}
+              </View>
+              <Text style={[styles.swatchName, active && { color: C.text }]}>{name}</Text>
             </Pressable>
           );
         })}
@@ -202,7 +208,7 @@ export default function AppearanceScreen() {
         <ColorPicker
           title="Дополнительный цвет"
           hint="Фон виджетов. Цвет текста подбирается автоматически."
-          presets={SECONDARY_PRESETS}
+          presets={C.dark ? DARK_SECONDARY_PRESETS : SECONDARY_PRESETS}
           value={secondary}
           onChange={(c) => store.setAppearance({ ...appearance, secondary: c })}
         />
@@ -293,6 +299,8 @@ const useStyles = makeStyles((C) =>
     sizeRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
     slider: { flex: 1, height: 48 },
     swatches: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+    swatchItem: { width: 84, alignItems: 'center', gap: 4 },
+    swatchName: { fontSize: 13, textAlign: 'center', color: C.muted },
     swatch: {
       width: 52,
       height: 52,

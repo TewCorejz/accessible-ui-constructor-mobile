@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, useColorScheme } from 'react-native';
 
 /**
  * Цвета приложения. Две темы — решение команды (25.11.2026):
@@ -64,6 +64,17 @@ const KEY = 'accessible-ui-constructor-mobile:theme';
 type Ctx = { colors: Palette; mode: ThemeMode; setMode: (m: ThemeMode) => void };
 const ThemeContext = createContext<Ctx>({ colors: LIGHT, mode: 'system', setMode: () => {} });
 
+/**
+ * Выбранная в приложении тема должна иметь приоритет над системной и для нативных частей
+ * (системные панели, клавиатура, диалоги) — иначе на Android при тёмной теме системы
+ * приложение остаётся тёмным, даже если выбрана «Светлая».
+ */
+function applyNativeScheme(mode: ThemeMode) {
+  try {
+    Appearance.setColorScheme(mode === 'system' ? 'unspecified' : mode);
+  } catch {}
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const system = useColorScheme();
   const [mode, setModeState] = useState<ThemeMode>('system');
@@ -71,7 +82,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(KEY)
       .then((v) => {
-        if (v === 'light' || v === 'dark') setModeState(v);
+        if (v === 'light' || v === 'dark') {
+          setModeState(v);
+          applyNativeScheme(v);
+        }
       })
       .catch(() => {});
   }, []);
@@ -83,6 +97,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       mode,
       setMode: (m) => {
         setModeState(m);
+        applyNativeScheme(m);
         (m === 'system' ? AsyncStorage.removeItem(KEY) : AsyncStorage.setItem(KEY, m)).catch(
           () => {},
         );
