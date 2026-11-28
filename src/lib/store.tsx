@@ -13,9 +13,14 @@ import {
 import { DEFAULT_APPEARANCE, normalizeAppearance, type Appearance } from './appearance';
 import {
   catalog,
+  dedupeWidgets,
   initialSaved,
   initialWidgets,
   type Config,
+  type CustomQr,
+  MAX_CUSTOM_QR,
+  MAX_QR_CONTENT,
+  MAX_QR_NAME,
   type ThemeName,
   type Widget,
   type WidgetType,
@@ -30,6 +35,7 @@ type State = {
   widgets: Widget[];
   theme: ThemeName;
   appearance: Appearance;
+  qrCodes: CustomQr[];
   activeId: string | null;
   dirty: boolean;
   saved: Config[];
@@ -40,6 +46,7 @@ const initialState: State = {
   widgets: initialWidgets,
   theme: 'default',
   appearance: DEFAULT_APPEARANCE,
+  qrCodes: [],
   activeId: null,
   dirty: true,
   saved: initialSaved,
@@ -60,7 +67,22 @@ function cleanWidgets(value: unknown): Widget[] | null {
       ...(w.column === 1 || w.column === 2 ? { column: w.column } : {}),
     });
   }
-  return widgets;
+  return dedupeWidgets(widgets);
+}
+
+export function cleanQrCodes(value: unknown): CustomQr[] {
+  if (!Array.isArray(value)) return [];
+  const result: CustomQr[] = [];
+  for (const [i, raw] of value.entries()) {
+    const q = raw as Partial<CustomQr>;
+    if (!q || typeof q.name !== 'string' || typeof q.content !== 'string') continue;
+    const name = q.name.trim().slice(0, MAX_QR_NAME);
+    const content = q.content.trim().slice(0, MAX_QR_CONTENT);
+    if (!name || !content) continue;
+    result.push({ id: typeof q.id === 'string' && q.id ? q.id : `qr-${Date.now()}-${i}`, name, content });
+    if (result.length >= MAX_CUSTOM_QR) break;
+  }
+  return result;
 }
 
 /** Разбирает конфигурацию из файла или хранилища. Тот же формат, что у веб-версии. */
@@ -75,6 +97,7 @@ export function parseConfig(value: unknown, id = `import-${Date.now()}`): Config
     widgets,
     theme: THEMES.includes(c.theme as ThemeName) ? (c.theme as ThemeName) : 'default',
     appearance: normalizeAppearance(c.appearance),
+    qrCodes: cleanQrCodes(c.qrCodes),
   };
 }
 
@@ -89,6 +112,7 @@ function restore(raw: string | null): State | null {
       widgets,
       theme: THEMES.includes(s.theme as ThemeName) ? (s.theme as ThemeName) : 'default',
       appearance: normalizeAppearance(s.appearance),
+      qrCodes: cleanQrCodes(s.qrCodes),
       activeId: typeof s.activeId === 'string' ? s.activeId : null,
       dirty: Boolean(s.dirty),
       saved: s.saved.map((c) => parseConfig(c)).filter((c): c is Config => c !== null),
@@ -109,6 +133,10 @@ type Store = State & {
   moveWidget: (id: string, direction: -1 | 1) => void;
   moveWidgetTo: (id: string, index: number) => void;
   setAppearance: (appearance: Appearance) => void;
+  addQr: (name: string, content: string) => void;
+  updateQr: (id: string, name: string, content: string) => void;
+  removeQr: (id: string) => void;
+  moveQr: (id: string, direction: -1 | 1) => void;
   save: () => boolean;
   apply: (config: Config) => void;
   /** Добавить импортированный интерфейс в «Сохранённые» и сразу применить. */
@@ -164,10 +192,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setEditing,
       setName: (name) => update({ name, dirty: true }),
       addWidget: (type) =>
-        update((s) => ({
-          widgets: [...s.widgets, { id: `${type}-${Date.now()}`, type, wide: true }],
-          dirty: true,
-        })),
+        update((s) =>
+          // Один виджет каждого типа: повторное добавление ничего не меняет.
+          s.widgets.some((w) => w.type === type)
+            ? {}
+            : {
+                widgets: [...s.widgets, { id: `${type}-${Date.now()}`, type, wide: true }],
+                dirty: true,
+              },
+        ),
       removeWidget: (id) =>
         update((s) => ({
           widgets: s.widgets.filter((w) => w.id !== id),
@@ -192,6 +225,46 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           return { widgets, dirty: true };
         }),
       setAppearance: (appearance) => update({ appearance, dirty: true }),
+      addQr: (name, content) =>
+        update((s) =>
+          s.qrCodes.length >= MAX_CUSTOM_QR
+            ? {}
+            : {
+                qrCodes: [
+                  ...s.qrCodes,
+                  {
+                    id: `qr-${Date.now()}`,
+                    name: name.trim().slice(0, MAX_QR_NAME),
+                    content: content.trim().slice(0, MAX_QR_CONTENT),
+                  },
+                ],
+                dirty: true,
+              },
+        ),
+      updateQr: (id, name, content) =>
+        update((s) => ({
+          qrCodes: s.qrCodes.map((q) =>
+            q.id === id
+              ? {
+                  ...q,
+                  name: name.trim().slice(0, MAX_QR_NAME),
+                  content: content.trim().slice(0, MAX_QR_CONTENT),
+                }
+              : q,
+          ),
+          dirty: true,
+        })),
+      removeQr: (id) =>
+        update((s) => ({ qrCodes: s.qrCodes.filter((q) => q.id !== id), dirty: true })),
+      moveQr: (id, direction) =>
+        update((s) => {
+          const i = s.qrCodes.findIndex((q) => q.id === id);
+          const j = i + direction;
+          if (i < 0 || j < 0 || j >= s.qrCodes.length) return {};
+          const qrCodes = [...s.qrCodes];
+          [qrCodes[i], qrCodes[j]] = [qrCodes[j], qrCodes[i]];
+          return { qrCodes, dirty: true };
+        }),
       save: () => {
         if (!state.name.trim()) return false;
         const config: Config = {
@@ -200,6 +273,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           widgets: state.widgets,
           theme: state.theme,
           appearance: state.appearance,
+          qrCodes: state.qrCodes,
         };
         update((s) => ({
           saved: s.saved.some((c) => c.id === config.id)
@@ -216,6 +290,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           widgets: config.widgets,
           theme: config.theme,
           appearance: normalizeAppearance(config.appearance ?? DEFAULT_APPEARANCE),
+          qrCodes: config.qrCodes ?? [],
           activeId: s.saved.some((c) => c.id === config.id) ? config.id : null,
           dirty: false,
         })),
@@ -227,6 +302,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           widgets: saved.widgets,
           theme: saved.theme,
           appearance: normalizeAppearance(saved.appearance ?? DEFAULT_APPEARANCE),
+          qrCodes: saved.qrCodes ?? [],
           activeId: saved.id,
           dirty: false,
         }));
@@ -242,6 +318,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           widgets: [],
           theme: 'default',
           appearance: DEFAULT_APPEARANCE,
+          qrCodes: [],
           activeId: null,
           dirty: true,
         }),
@@ -255,6 +332,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         widgets: state.widgets,
         theme: state.theme,
         appearance: state.appearance,
+        qrCodes: state.qrCodes,
       }),
     }),
     [state, ready, editing, update],

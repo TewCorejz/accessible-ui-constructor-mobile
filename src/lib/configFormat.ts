@@ -6,7 +6,8 @@
 import YAML from 'yaml';
 
 import { MAX_FONT_SIZE, MIN_FONT_SIZE, isHexColor, type Appearance } from './appearance';
-import type { Config, ThemeName, Widget, WidgetType } from './model';
+import { MAX_CUSTOM_QR, MAX_QR_CONTENT, MAX_QR_NAME, dedupeWidgets } from './model';
+import type { Config, CustomQr, ThemeName, Widget, WidgetType } from './model';
 
 export const FORMAT_VERSION = 1;
 export const SCHEMA_URL =
@@ -31,6 +32,9 @@ export function toExportObject(config: Config) {
     name: config.name,
     theme: config.theme,
     ...(config.appearance ? { appearance: config.appearance } : {}),
+    ...(config.qrCodes?.length
+      ? { qrCodes: config.qrCodes.map((q) => ({ id: q.id, name: q.name, content: q.content })) }
+      : {}),
     widgets: config.widgets.map((w) => ({
       id: w.id,
       type: w.type,
@@ -77,6 +81,10 @@ function parseXml(text: string): unknown {
           },
         }
       : {}),
+    qrCodes: [...body.matchAll(/<qrCode\b([^>]*)\/?>/g)].map((m) => {
+      const q = attrs(m[1]);
+      return { id: q.id, name: q.name, content: q.content };
+    }),
     widgets: [...body.matchAll(/<widget\b([^>]*)\/?>/g)].map((m) => {
       const w = attrs(m[1]);
       return {
@@ -162,6 +170,29 @@ export function validateConfig(data: unknown): ValidationResult {
     }
   }
 
+  const qrCodes: CustomQr[] = [];
+  if (data.qrCodes !== undefined && data.qrCodes !== null) {
+    if (!Array.isArray(data.qrCodes)) errors.push('Список QR-кодов (qrCodes) повреждён.');
+    else if (data.qrCodes.length > MAX_CUSTOM_QR)
+      errors.push(`QR-кодов больше ${MAX_CUSTOM_QR}.`);
+    else
+      data.qrCodes.forEach((raw, i) => {
+        const n = i + 1;
+        if (!isObject(raw)) return errors.push(`QR-код ${n} повреждён.`);
+        const qName = typeof raw.name === 'string' ? raw.name.trim() : '';
+        const content = typeof raw.content === 'string' ? raw.content.trim() : '';
+        if (!qName || qName.length > MAX_QR_NAME)
+          return errors.push(`QR-код ${n}: название от 1 до ${MAX_QR_NAME} символов.`);
+        if (!content || content.length > MAX_QR_CONTENT)
+          return errors.push(`QR-код ${n}: содержимое от 1 до ${MAX_QR_CONTENT} символов.`);
+        qrCodes.push({
+          id: typeof raw.id === 'string' && raw.id ? raw.id : `qr-${Date.now()}-${n}`,
+          name: qName,
+          content,
+        });
+      });
+  }
+
   const widgets: Widget[] = [];
   if (!Array.isArray(data.widgets)) errors.push('Нет списка виджетов (widgets).');
   else if (data.widgets.length > 30) errors.push('Виджетов больше 30.');
@@ -191,7 +222,8 @@ export function validateConfig(data: unknown): ValidationResult {
       name: (name as string).trim().slice(0, 80),
       theme: theme as ThemeName,
       appearance,
-      widgets,
+      ...(qrCodes.length ? { qrCodes } : {}),
+      widgets: dedupeWidgets(widgets),
     },
   };
 }

@@ -12,10 +12,18 @@ export type Widget = { id: string; type: WidgetType; wide: boolean; column?: 1 |
 
 export type ThemeName = 'default' | 'senior' | 'focus' | 'contrast' | 'student';
 
+/** Свой QR-код пользователя в виджете «Мои QR-коды». */
+export type CustomQr = { id: string; name: string; content: string };
+
+export const MAX_CUSTOM_QR = 20;
+export const MAX_QR_NAME = 40;
+export const MAX_QR_CONTENT = 500;
+
 export type Config = {
   id: string;
   name: string;
   widgets: Widget[];
+  qrCodes?: CustomQr[];
   theme: ThemeName;
   appearance?: Appearance;
 };
@@ -71,6 +79,12 @@ export const catalog: {
     icon: 'phone-portrait-outline',
   },
 ];
+
+/** Не больше одного виджета каждого типа: повторы оставляем только первый экземпляр. */
+export function dedupeWidgets<T extends { type: WidgetType }>(widgets: T[]): T[] {
+  const seen = new Set<WidgetType>();
+  return widgets.filter((w) => (seen.has(w.type) ? false : (seen.add(w.type), true)));
+}
 
 export const widgetTitle = (type: WidgetType) =>
   catalog.find((item) => item.type === type)?.title ?? 'Виджет';
